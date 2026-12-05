@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import { UsuarioResumen } from "../../Login/Data/Models/User";
+import { AdminProduct } from "../Data/Models/Product";
+import { ProductoPersistible } from "../HomeUser/HomeUserViewModel";
 import { useAuthStore } from "../../../Store/AuthStore";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -19,6 +21,11 @@ export function useHomeAdminViewModel() {
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
   const [mostrarModalAsignacion, setMostrarModalAsignacion] = useState(false);
   const [textoBusqueda, setTextoBusqueda] = useState("");
+  const [productosAdmin, setProductosAdmin] = useState<AdminProduct[]>([]);
+  const [cargandoProductos, setCargandoProductos] = useState(false);
+  const [guardandoProducto, setGuardandoProducto] = useState(false);
+  const [errorProductos, setErrorProductos] = useState<string | null>(null);
+  const [mensajeProducto, setMensajeProducto] = useState<string | null>(null);
   // Identifica la ultima peticion de busqueda para ignorar respuestas viejas.
   const idPeticionBusqueda = useRef(0);
 
@@ -38,6 +45,117 @@ export function useHomeAdminViewModel() {
       setCargandoEmpleados(false);
     }
   }, [usuarioAdmin?.id]);
+
+  const cargarProductosAdmin = useCallback(async () => {
+    if (!usuarioAdmin?.id) return;
+    try {
+      setCargandoProductos(true);
+      setErrorProductos(null);
+      const respuestaProductos = await axios.get<AdminProduct[]>(
+        `${API_URL}/products/admin/${usuarioAdmin.id}`
+      );
+      setProductosAdmin(respuestaProductos.data);
+    } catch (errorCargaProductos: any) {
+      console.log("[HomeAdmin] Error al cargar productos:", errorCargaProductos.message);
+      setErrorProductos("No se pudieron cargar los productos");
+    } finally {
+      setCargandoProductos(false);
+    }
+  }, [usuarioAdmin?.id]);
+
+  const crearProducto = useCallback(async (datos: ProductoPersistible, idEmpleado: number) => {
+    if (!usuarioAdmin?.id) return false;
+    try {
+      setGuardandoProducto(true);
+      setErrorProductos(null);
+      setMensajeProducto(null);
+      await axios.post(`${API_URL}/products/create`, {
+        ...datos,
+        userId: idEmpleado,
+        idAdmin: usuarioAdmin.id,
+      });
+      await cargarProductosAdmin();
+      setMensajeProducto("Producto agregado exitosamente");
+      return true;
+    } catch (errorCrearProducto: any) {
+      console.log("[HomeAdmin] Error al crear producto:", errorCrearProducto.message);
+      setErrorProductos(
+        errorCrearProducto.response?.data?.message ||
+          "No se pudo agregar el producto"
+      );
+      return false;
+    } finally {
+      setGuardandoProducto(false);
+    }
+  }, [usuarioAdmin?.id, cargarProductosAdmin]);
+
+  const actualizarProducto = useCallback(async (codigo: string, datos: ProductoPersistible, idEmpleado: number) => {
+    if (!usuarioAdmin?.id) return false;
+    try {
+      setGuardandoProducto(true);
+      setErrorProductos(null);
+      setMensajeProducto(null);
+      await axios.patch(`${API_URL}/products/${Number(codigo)}`, {
+        ...datos,
+        userId: idEmpleado,
+        idAdmin: usuarioAdmin.id,
+      });
+      await cargarProductosAdmin();
+      setMensajeProducto("Producto actualizado exitosamente");
+      return true;
+    } catch (errorActualizarProducto: any) {
+      console.log("[HomeAdmin] Error al actualizar producto:", errorActualizarProducto.message);
+      setErrorProductos(
+        errorActualizarProducto.response?.data?.message ||
+          "No se pudo actualizar el producto"
+      );
+      return false;
+    } finally {
+      setGuardandoProducto(false);
+    }
+  }, [usuarioAdmin?.id, cargarProductosAdmin]);
+
+  const venderProducto = useCallback(async (codigo: string, cantidad: number) => {
+    try {
+      setGuardandoProducto(true);
+      setErrorProductos(null);
+      setMensajeProducto(null);
+      await axios.patch(`${API_URL}/products/${Number(codigo)}/sell`, { cantidad });
+      await cargarProductosAdmin();
+      setMensajeProducto("Venta registrada exitosamente");
+      return true;
+    } catch (errorVenderProducto: any) {
+      console.log("[HomeAdmin] Error al vender producto:", errorVenderProducto.message);
+      setErrorProductos(
+        errorVenderProducto.response?.data?.message ||
+          "No se pudo registrar la venta"
+      );
+      return false;
+    } finally {
+      setGuardandoProducto(false);
+    }
+  }, [cargarProductosAdmin]);
+
+  const eliminarProducto = useCallback(async (codigo: string) => {
+    try {
+      setGuardandoProducto(true);
+      setErrorProductos(null);
+      setMensajeProducto(null);
+      await axios.delete(`${API_URL}/products/${Number(codigo)}`);
+      await cargarProductosAdmin();
+      setMensajeProducto("Producto eliminado exitosamente");
+      return true;
+    } catch (errorEliminarProducto: any) {
+      console.log("[HomeAdmin] Error al eliminar producto:", errorEliminarProducto.message);
+      setErrorProductos(
+        errorEliminarProducto.response?.data?.message ||
+          "No se pudo eliminar el producto"
+      );
+      return false;
+    } finally {
+      setGuardandoProducto(false);
+    }
+  }, [cargarProductosAdmin]);
 
   const buscarUsuariosDisponibles = useCallback(async (datoBuscado: string) => {
     if (!usuarioAdmin?.id) return;
@@ -162,5 +280,15 @@ export function useHomeAdminViewModel() {
     buscarUsuariosDisponibles,
     contratarUsuario,
     cargarEmpleados,
+    productosAdmin,
+    cargandoProductos,
+    guardandoProducto,
+    errorProductos,
+    mensajeProducto,
+    cargarProductosAdmin,
+    crearProducto,
+    actualizarProducto,
+    venderProducto,
+    eliminarProducto,
   };
 }
