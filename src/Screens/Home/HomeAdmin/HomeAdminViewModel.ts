@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import { UsuarioResumen } from "../../Login/Data/Models/User";
 import { AdminProduct } from "../Data/Models/Product";
+import { AdminSalesReport } from "../Data/Models/Sale";
 import { ProductoPersistible } from "../HomeUser/HomeUserViewModel";
 import { useAuthStore } from "../../../Store/AuthStore";
 
@@ -26,8 +27,15 @@ export function useHomeAdminViewModel() {
   const [guardandoProducto, setGuardandoProducto] = useState(false);
   const [errorProductos, setErrorProductos] = useState<string | null>(null);
   const [mensajeProducto, setMensajeProducto] = useState<string | null>(null);
+  // Reporte de ventas del admin (Fase 5)
+  const [reporteVentas, setReporteVentas] = useState<AdminSalesReport | null>(null);
+  const [filtroEmpleadoReporte, setFiltroEmpleadoReporte] = useState("");
+  const [cargandoReporte, setCargandoReporte] = useState(false);
+  const [errorReporte, setErrorReporte] = useState<string | null>(null);
   // Identifica la ultima peticion de busqueda para ignorar respuestas viejas.
   const idPeticionBusqueda = useRef(0);
+  // Identifica la ultima peticion de reportes para ignorar respuestas viejas.
+  const idPeticionReporte = useRef(0);
 
   const cargarEmpleados = useCallback(async () => {
     if (!usuarioAdmin?.id) return;
@@ -244,6 +252,47 @@ export function useHomeAdminViewModel() {
     }
   }, [usuarioAdmin?.id, contratandoUsuarioId, empleadosDelAdmin, cargarEmpleados]);
 
+  // Carga el reporte general del admin (filtro opcional por id/nombre de empleado)
+  // El filtro se pasa como argumento para poder hacer debounce en la UI
+  const cargarReporteVentas = useCallback(async (filtroEmpleado: string = "") => {
+    if (!usuarioAdmin?.id) return;
+
+    const idPeticionActual = idPeticionReporte.current + 1;
+    idPeticionReporte.current = idPeticionActual;
+
+    try {
+      setCargandoReporte(true);
+      setErrorReporte(null);
+
+      const params: Record<string, string> = {};
+      const filtro = filtroEmpleado.trim();
+      if (filtro !== "") {
+        params.filtroEmpleado = filtro;
+      }
+
+      const respuesta = await axios.get<AdminSalesReport>(
+        `${API_URL}/sales/admin/${usuarioAdmin.id}`,
+        { params },
+      );
+
+      // Descarta respuestas viejas si el usuario escribió otro filtro
+      if (idPeticionActual !== idPeticionReporte.current) return;
+      setReporteVentas(respuesta.data);
+    } catch (errorCargaReporte: any) {
+      if (idPeticionActual !== idPeticionReporte.current) return;
+      console.log("[HomeAdmin] Error al cargar reporte:", errorCargaReporte.message);
+      setErrorReporte(
+        errorCargaReporte.response?.data?.message ||
+          "No se pudo cargar el reporte de ventas",
+      );
+      setReporteVentas(null);
+    } finally {
+      if (idPeticionActual === idPeticionReporte.current) {
+        setCargandoReporte(false);
+      }
+    }
+  }, [usuarioAdmin?.id]);
+
   useEffect(() => {
     cargarEmpleados();
     const intervaloActualizacion = setInterval(cargarEmpleados, 5000);
@@ -290,5 +339,11 @@ export function useHomeAdminViewModel() {
     actualizarProducto,
     venderProducto,
     eliminarProducto,
+    reporteVentas,
+    filtroEmpleadoReporte,
+    setFiltroEmpleadoReporte,
+    cargandoReporte,
+    errorReporte,
+    cargarReporteVentas,
   };
 }

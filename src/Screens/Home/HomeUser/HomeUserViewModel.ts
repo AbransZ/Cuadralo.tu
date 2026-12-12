@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { Product } from "../Data/Models/Product";
+import { SaleResponse } from "../Data/Models/Sale";
 import { useAuthStore } from "../../../Store/AuthStore";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -29,6 +30,10 @@ export function useHomeUserViewModel() {
   const [guardandoProducto, setGuardandoProducto] = useState(false);
   const [errorProductos, setErrorProductos] = useState<string | null>(null);
   const [mensajeProducto, setMensajeProducto] = useState<string | null>(null);
+  // Historial de ventas del vendedor (Fase 5)
+  const [misVentas, setMisVentas] = useState<SaleResponse[]>([]);
+  const [cargandoVentas, setCargandoVentas] = useState(false);
+  const [errorVentas, setErrorVentas] = useState<string | null>(null);
 
   const cargarInfoAdmin = useCallback(async () => {
     if (!usuarioActual?.id) return;
@@ -152,6 +157,29 @@ export function useHomeUserViewModel() {
     }
   }, [cargarProductos]);
 
+  // Carga las ventas donde este vendedor es dueño de los productos vendidos
+  const cargarMisVentas = useCallback(async () => {
+    if (!usuarioActual?.id) return;
+
+    try {
+      setCargandoVentas(true);
+      setErrorVentas(null);
+      const respuesta = await axios.get<SaleResponse[]>(
+        `${API_URL}/sales/vendor/${usuarioActual.id}`,
+      );
+      setMisVentas(respuesta.data ?? []);
+    } catch (errorCargaVentas: any) {
+      console.log("[HomeUser] Error al cargar ventas:", errorCargaVentas.message);
+      setErrorVentas(
+        errorCargaVentas.response?.data?.message ||
+          "No se pudieron cargar las ventas",
+      );
+      setMisVentas([]);
+    } finally {
+      setCargandoVentas(false);
+    }
+  }, [usuarioActual?.id]);
+
   const totalStock = products.reduce((acumulador, producto) => acumulador + producto.stock, 0);
   const lowStockProducts = products.filter((producto) => producto.stock < 5);
 
@@ -173,5 +201,9 @@ export function useHomeUserViewModel() {
     errorProductos,
     mensajeProducto,
     cargarProductos,
+    misVentas,
+    cargandoVentas,
+    errorVentas,
+    cargarMisVentas,
   };
 }

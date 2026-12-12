@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LoginScreen } from "./src/Screens/Login/Login";
 import { HomeUserScreen } from "./src/Screens/Home/HomeUser/HomeUser";
 import { HomeAdminScreen } from "./src/Screens/Home/HomeAdmin/HomeAdmin";
+import { HomeClientScreen } from "./src/Screens/Home/HomeClient/HomeClient";
 import { CreateScreen } from "./src/Screens/Login/Create";
 import { ForgotPasswordScreen } from "./src/Screens/Login/ForgotPassword";
 import { Header } from "./src/components/Header";
@@ -40,6 +41,31 @@ function HomeAdminWithHeader() {
   );
 }
 
+// Contenedor del home de cliente (nivelUsuario = 3)
+function HomeClientWithHeader() {
+  const { color } = useAppTheme();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: color.surface }} edges={["top"]}>
+      <VStack flex={1}>
+        <Header />
+        <HomeClientScreen />
+      </VStack>
+    </SafeAreaView>
+  );
+}
+
+// Elige la pantalla raíz según el rol del usuario autenticado
+function pantallaSegunNivelUsuario(nivelUsuario: number | undefined) {
+  if (nivelUsuario === 1) {
+    return <Stack.Screen name={"HomeAdmin"} component={HomeAdminWithHeader} />;
+  }
+  if (nivelUsuario === 3) {
+    return <Stack.Screen name={"HomeClient"} component={HomeClientWithHeader} />;
+  }
+  // Por defecto: empleado/vendedor (nivel 2 u otros)
+  return <Stack.Screen name={"HomeUser"} component={HomeUserWithHeader} />;
+}
+
 export default function App() {
   const isAuthenticated = useAuthStore((authState) => authState.isAuthenticated);
   const user = useAuthStore((authState) => authState.user);
@@ -57,11 +83,7 @@ export default function App() {
       <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {isAuthenticated ? (
-            user?.nivelUsuario === 1 ? (
-              <Stack.Screen name={"HomeAdmin"} component={HomeAdminWithHeader} />
-            ) : (
-              <Stack.Screen name={"HomeUser"} component={HomeUserWithHeader} />
-            )
+            pantallaSegunNivelUsuario(user?.nivelUsuario)
           ) : (
             <>
               <Stack.Screen name={"Login"} component={LoginScreen} />

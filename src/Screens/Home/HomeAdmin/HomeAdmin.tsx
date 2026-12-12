@@ -1,6 +1,7 @@
 import { createDrawerNavigator } from "@react-navigation/drawer";
 import { UsersSection } from "./UsersSection";
 import { InventorySection } from "./InventorySection";
+import { ReportsSection } from "./ReportsSection";
 import { useAppTheme } from "../../../Theme/ThemeManager";
 
 const Drawer = createDrawerNavigator();
@@ -23,6 +24,8 @@ export function HomeAdminScreen() {
     >
       <Drawer.Screen name="Usuarios" component={UsersSection} />
       <Drawer.Screen name="Inventario" component={InventorySection} />
+      {/* Reportes de ventas: totales, filtro por empleado e historial */}
+      <Drawer.Screen name="Reportes" component={ReportsSection} />
     </Drawer.Navigator>
   );
 }

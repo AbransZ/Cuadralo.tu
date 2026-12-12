@@ -17,3 +17,11 @@ export interface AdminProduct extends Product {
   idUsuario: string;
   comisionVenta: number;
 }
+
+// Producto del catálogo para clientes (incluye dueños)
+export interface CatalogProduct extends Product {
+  idEmpleado: string;
+  nombreEmpleado: string;
+  idAdmin: string;
+  nombreAdmin: string;
+}

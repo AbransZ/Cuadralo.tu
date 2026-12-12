@@ -1,11 +1,20 @@
-import { HStack, Text, Button } from "@gluestack-ui/themed";
+import { HStack, Text, Button, Pressable, Box } from "@gluestack-ui/themed";
 import { useAppTheme } from "../Theme/ThemeManager";
 import { useAuthStore } from "../Store/AuthStore";
+import {
+  seleccionarCantidadItems,
+  useCartStore,
+} from "../Store/CartStore";
 
 export function Header() {
   const { color, isDark, onthemeChange } = useAppTheme();
   const user = useAuthStore((authState) => authState.user);
   const logout = useAuthStore((authState) => authState.logout);
+  const abrirCarrito = useCartStore((estado) => estado.abrirCarrito);
+  // Selector reactivo: re-renderiza cuando cambia la suma de items
+  const cantidadItems = useCartStore(seleccionarCantidadItems);
+  // Solo el cliente ve el carrito junto al menú / acciones del header
+  const esCliente = user?.nivelUsuario === 3;
 
   return (
     <HStack
@@ -24,6 +33,25 @@ export function Header() {
         <Text size="md" color={color.textPrimary}>
           {user?.nombre || "Usuario"}
         </Text>
+
+        {esCliente && (
+          <Pressable onPress={abrirCarrito}>
+            <Box
+              bg={color.primary + "15"}
+              px="$3"
+              py="$2"
+              borderRadius={10}
+              borderWidth={1}
+              borderColor={color.primary}
+              position="relative"
+            >
+              <Text size="sm" fontWeight="$bold" color={color.primary}>
+                {"\uD83D\uDED2"} {cantidadItems}
+              </Text>
+            </Box>
+          </Pressable>
+        )}
+
         <Button
           variant="outline"
           size="sm"
