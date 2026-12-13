@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useWindowDimensions } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import {
   Box, Text, VStack, HStack, ScrollView, Input, InputField,
   Button, ButtonText, Modal, ModalBackdrop, ModalContent,
-  ModalHeader, ModalBody, ModalCloseButton, ModalFooter, Pressable,
+  ModalHeader, ModalBody, ModalCloseButton, ModalFooter,
 } from "@gluestack-ui/themed";
 import { useAppTheme } from "../../../Theme/ThemeManager";
+import { Product } from "../Data/Models/Product";
+import {
+  ProductoPersistible,
+  useHomeUserViewModel,
+} from "./HomeUserViewModel";
 
 const cardShadow = { shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 3, elevation: 2 };
 
@@ -28,27 +34,66 @@ export function ProductsSection() {
   const { color } = useAppTheme();
   const { width } = useWindowDimensions();
   const isWideScreen = width >= 768;
+  const viewmodel = useHomeUserViewModel();
   const [showModal, setShowModal] = useState(false);
+  const [productoEditando, setProductoEditando] = useState<Product | null>(null);
 
-  const [codigo, setCodigo] = useState("");
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [stock, setStock] = useState("");
-  const [precioBs, setPrecioBs] = useState("");
   const [precioUSD, setPrecioUSD] = useState("");
-  const [precioEUR, setPrecioEUR] = useState("");
   const [categoria, setCategoria] = useState("");
   const [tipo, setTipo] = useState("");
 
+  useFocusEffect(
+    useCallback(() => {
+      viewmodel.cargarProductos();
+    }, [viewmodel.cargarProductos])
+  );
+
   const resetForm = () => {
-    setCodigo(""); setNombre(""); setDescripcion(""); setStock("");
-    setPrecioBs(""); setPrecioUSD(""); setPrecioEUR("");
-    setCategoria(""); setTipo("");
+    setNombre(""); setDescripcion(""); setStock("");
+    setPrecioUSD(""); setCategoria(""); setTipo("");
+    setProductoEditando(null);
+  };
+
+  const abrirModalCrear = () => {
+    resetForm();
+    setShowModal(true);
+  };
+
+  const abrirModalEditar = (producto: Product) => {
+    setProductoEditando(producto);
+    setNombre(producto.nombre);
+    setDescripcion(producto.descripcion);
+    setStock(String(producto.stock));
+    setPrecioUSD(String(producto.precioUSD));
+    setCategoria(producto.categoria);
+    setTipo(producto.tipo);
+    setShowModal(true);
   };
 
   const handleClose = () => {
     resetForm();
     setShowModal(false);
+  };
+
+  const handleGuardar = async () => {
+    const datos: ProductoPersistible = {
+      nombre: nombre.trim(),
+      descripcion: descripcion.trim(),
+      categoria: categoria.trim(),
+      stock: Number(stock) || 0,
+      precioUSD: Number(precioUSD) || 0,
+    };
+
+    const exito = productoEditando
+      ? await viewmodel.actualizarProducto(productoEditando.codigo, datos)
+      : await viewmodel.crearProducto(datos);
+
+    if (exito) {
+      handleClose();
+    }
   };
 
   return (
@@ -69,9 +114,59 @@ export function ProductsSection() {
           <Text size="lg" fontWeight="$bold" color={color.textPrimary} mb="$3">
             Lista de Productos
           </Text>
-          <Text size="sm" color={color.textSecondary}>
-            No hay productos registrados
-          </Text>
+
+          {viewmodel.errorProductos && (
+            <Text size="sm" color="#EF4444" mb="$3">{viewmodel.errorProductos}</Text>
+          )}
+
+          {viewmodel.mensajeProducto && (
+            <Text size="sm" color={color.accent} mb="$3">{viewmodel.mensajeProducto}</Text>
+          )}
+
+          {viewmodel.cargandoProductos && viewmodel.products.length === 0 ? (
+            <Text size="sm" color={color.textSecondary}>Cargando productos...</Text>
+          ) : viewmodel.products.length === 0 ? (
+            <Text size="sm" color={color.textSecondary}>
+              No hay productos registrados
+            </Text>
+          ) : (
+            <VStack space="md">
+              {viewmodel.products.map((producto) => (
+                <Box
+                  key={producto.codigo}
+                  bg={color.background}
+                  p="$4"
+                  borderRadius="$lg"
+                  borderWidth={1}
+                  borderColor={color.border}
+                >
+                  <HStack justifyContent="space-between" alignItems="flex-start">
+                    <VStack flex={1}>
+                      <Text size="md" fontWeight="$bold" color={color.textPrimary}>{producto.nombre}</Text>
+                      <Text size="xs" color={color.textSecondary}>Codigo: {producto.codigo}</Text>
+                      <Text size="xs" color={color.textSecondary}>{producto.categoria}</Text>
+                    </VStack>
+                    <VStack alignItems="flex-end">
+                      <Text size="xs" color={color.textSecondary}>Stock</Text>
+                      <Text size="md" fontWeight="$bold" color={producto.stock < 5 ? "#EF4444" : color.primary}>{producto.stock}</Text>
+                      <Text size="sm" fontWeight="$bold" color={color.textPrimary}>${producto.precioUSD}</Text>
+                    </VStack>
+                  </HStack>
+                  <HStack space="sm" mt="$3" flexWrap="wrap">
+                    <Button size="sm" action="primary" bgColor={color.accent} onPress={() => abrirModalEditar(producto)}>
+                      <ButtonText>Editar</ButtonText>
+                    </Button>
+                    <Button size="sm" action="primary" onPress={() => viewmodel.venderProducto(producto.codigo, 1)}>
+                      <ButtonText>Vender 1</ButtonText>
+                    </Button>
+                    <Button size="sm" action="negative" onPress={() => viewmodel.eliminarProducto(producto.codigo)}>
+                      <ButtonText>Eliminar</ButtonText>
+                    </Button>
+                  </HStack>
+                </Box>
+              ))}
+            </VStack>
+          )}
 
           <Button
             size="md"
@@ -80,7 +175,7 @@ export function ProductsSection() {
             borderRadius={10}
             bgColor={color.primary}
             mt="$4"
-            onPress={() => setShowModal(true)}
+            onPress={abrirModalCrear}
           >
             <ButtonText>+ Agregar Producto</ButtonText>
           </Button>
@@ -92,7 +187,7 @@ export function ProductsSection() {
         <ModalContent mx="$6" my="$8" bg={color.surface} borderRadius="$xl" style={{ maxHeight: "85%" }}>
           <ModalHeader borderBottomWidth={1} borderBottomColor={color.border} pb="$3">
             <Text size="lg" fontWeight="$bold" color={color.textPrimary}>
-              Agregar Producto
+              {productoEditando ? "Editar Producto" : "Agregar Producto"}
             </Text>
             <ModalCloseButton>
               <Text size="xl" color={color.textSecondary}>X</Text>
@@ -102,9 +197,9 @@ export function ProductsSection() {
           <ModalBody>
             <ScrollView showsVerticalScrollIndicator={false}>
               <VStack space="md" pt="$4">
-                <Input variant="outline" size="md" borderRadius={10} borderColor={color.primary}>
-                  <InputField placeholder="Codigo" color={color.textPrimary} value={codigo} onChangeText={setCodigo} />
-                </Input>
+                {productoEditando && (
+                  <Text size="sm" color={color.textSecondary}>Codigo: {productoEditando.codigo}</Text>
+                )}
 
                 <Input variant="outline" size="md" borderRadius={10} borderColor={color.primary}>
                   <InputField placeholder="Nombre" color={color.textPrimary} value={nombre} onChangeText={setNombre} />
@@ -119,7 +214,7 @@ export function ProductsSection() {
                     <InputField placeholder="Stock" keyboardType="numeric" color={color.textPrimary} value={stock} onChangeText={setStock} />
                   </Input>
                   <Input variant="outline" size="md" flex={1} borderRadius={10} borderColor={color.primary}>
-                    <InputField placeholder="Tipo (producto o servicio)" color={color.textPrimary} value={tipo} onChangeText={setTipo} />
+                    <InputField placeholder="Tipo (solo visual)" color={color.textPrimary} value={tipo} onChangeText={setTipo} />
                   </Input>
                 </HStack>
 
@@ -132,15 +227,30 @@ export function ProductsSection() {
                 </Text>
 
                 <PriceInput symbol="$" placeholder="Precio Dolares (USD)" value={precioUSD} onChangeText={setPrecioUSD} color={color} />
-                <PriceInput symbol="Bs" placeholder="Precio Bolivares (VES)" value={precioBs} onChangeText={setPrecioBs} color={color} />
-                <PriceInput symbol="€" placeholder="Precio Euros (EUR)" value={precioEUR} onChangeText={setPrecioEUR} color={color} />
+                <Text size="xs" color={color.textSecondary}>
+                  Solo se guarda el precio en USD.
+                </Text>
               </VStack>
             </ScrollView>
           </ModalBody>
 
           <ModalFooter borderTopWidth={1} borderTopColor={color.border} pt="$3">
-            <Button size="md" variant="solid" action="primary" borderRadius={10} bgColor={color.primary} onPress={handleClose}>
-              <ButtonText>Agregar Producto</ButtonText>
+            <Button
+              size="md"
+              variant="solid"
+              action="primary"
+              borderRadius={10}
+              bgColor={color.primary}
+              isDisabled={viewmodel.guardandoProducto}
+              onPress={handleGuardar}
+            >
+              <ButtonText>
+                {viewmodel.guardandoProducto
+                  ? "Guardando..."
+                  : productoEditando
+                    ? "Guardar cambios"
+                    : "Agregar Producto"}
+              </ButtonText>
             </Button>
           </ModalFooter>
         </ModalContent>

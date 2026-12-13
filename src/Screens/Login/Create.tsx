@@ -7,6 +7,7 @@ import {
     Image,
     Input,
     InputField,
+    Pressable,
     ScrollView,
     Text,
     VStack,
@@ -15,7 +16,10 @@ import { useNavigation } from "@react-navigation/native";
 import { useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "../../Theme/ThemeManager";
-import { useCreateViewModel } from "./CreateViewModel";
+import {
+    OPCIONES_NIVEL_USUARIO,
+    useCreateViewModel,
+} from "./CreateViewModel";
 
 export function CreateScreen() {
     const navigation = useNavigation();
@@ -119,6 +123,60 @@ export function CreateScreen() {
                                     onChangeText={viewmodel.setUsuario}
                                 />
                             </Input>
+
+                            {/* Select de tipo de usuario en columnas a ancho completo (evita recortes) */}
+                            <VStack space="xs">
+                                <Text size="sm" color={color.textSecondary}>
+                                    Tipo de usuario
+                                </Text>
+                                <VStack space="sm" w="$full">
+                                    {OPCIONES_NIVEL_USUARIO.map((opcion) => {
+                                        const seleccionado =
+                                            viewmodel.nivelUsuario === opcion.valor;
+                                        return (
+                                            <Pressable
+                                                key={opcion.valor}
+                                                onPress={() =>
+                                                    viewmodel.setNivelUsuario(opcion.valor)
+                                                }
+                                            >
+                                                <Box
+                                                    w="$full"
+                                                    px="$4"
+                                                    py="$3"
+                                                    borderRadius={10}
+                                                    borderWidth={1}
+                                                    borderColor={
+                                                        seleccionado
+                                                            ? color.primary
+                                                            : color.border
+                                                    }
+                                                    bg={
+                                                        seleccionado
+                                                            ? color.primary + "20"
+                                                            : color.surface
+                                                    }
+                                                >
+                                                    <Text
+                                                        size="sm"
+                                                        fontWeight={
+                                                            seleccionado ? "$bold" : "$normal"
+                                                        }
+                                                        color={
+                                                            seleccionado
+                                                                ? color.primary
+                                                                : color.textPrimary
+                                                        }
+                                                        textAlign="center"
+                                                    >
+                                                        {opcion.etiqueta}
+                                                    </Text>
+                                                </Box>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </VStack>
+                            </VStack>
 
                             <Input variant="outline" size="md" borderRadius={10} borderColor={color.primary}>
                                 <InputField

@@ -1,6 +1,7 @@
 import { createDrawerNavigator } from "@react-navigation/drawer";
 import { DashboardSection } from "./DashboardSection";
 import { ProductsSection } from "./ProductsSection";
+import { SalesSection } from "./SalesSection";
 import { useAppTheme } from "../../../Theme/ThemeManager";
 
 const Drawer = createDrawerNavigator();
@@ -23,6 +24,8 @@ export function HomeUserScreen() {
     >
       <Drawer.Screen name="Dashboard" component={DashboardSection} />
       <Drawer.Screen name="Productos" component={ProductsSection} />
+      {/* Panel de ventas del vendedor (ítems donde él es dueño) */}
+      <Drawer.Screen name="Mis ventas" component={SalesSection} />
     </Drawer.Navigator>
   );
 }

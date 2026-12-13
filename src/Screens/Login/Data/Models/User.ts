@@ -3,10 +3,10 @@ export interface User {
   nombre: string;
   correo: string;
   usuario: string;
-  contrasenia: string;
+  contrasenia?: string;
+  // 1 = administrador, 2 = empleado/vendedor, 3 = cliente
   nivelUsuario: number;
   activo: boolean;
-  productosRegistrados: number[];
   adminId: number | null;
   createdAt: string;
 }
@@ -16,6 +16,8 @@ export interface CreateUserRequest {
   correo: string;
   usuario: string;
   contrasenia: string;
+  // Rol elegido en el registro
+  nivelUsuario: number;
 }
 
 export interface CreateUserResponse {
@@ -42,7 +44,6 @@ export interface UsuarioResumen {
   usuario: string;
   nivelUsuario: number;
   activo: boolean;
-  productosRegistrados: number[];
   adminId: number | null;
   createdAt: string;
   updatedAt: string;
